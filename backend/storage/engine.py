@@ -1315,6 +1315,107 @@ class DriveExcelStorage:
                     "_task_count": len(t_recs),
                     "_update_count": len(u_recs),
                 }
+            elif op_type == "seed_demo_data":
+                e_ws = wb["Employees"]
+                u_ws = wb["Users"]
+                t_ws = wb["Tasks"]
+                tu_ws = wb["TaskUpdates"]
+                _, e_recs = sheet_to_records(e_ws)
+                _, u_recs = sheet_to_records(u_ws)
+                _, t_recs = sheet_to_records(t_ws)
+                _, tu_recs = sheet_to_records(tu_ws)
+
+                existing_emails = {str(r.get("Email", "")).strip().lower() for r in e_recs}
+                existing_eids = {str(r.get("Employee ID", "")).strip() for r in e_recs}
+                existing_usernames = {str(r.get("Username", "")).strip().lower() for r in u_recs}
+                existing_tids = {str(r.get("Task ID", "")).strip() for r in t_recs}
+
+                added_emps: List[Dict[str, Any]] = []
+                added_users: List[Dict[str, Any]] = []
+                added_tasks: List[Dict[str, Any]] = []
+                skipped_usernames: List[str] = []
+
+                emp_id_remap: Dict[str, str] = {}
+                for row in payload.get("employees", []):
+                    em = str(row.get("Email", "")).strip().lower()
+                    eid = str(row.get("Employee ID", "")).strip()
+                    if em in existing_emails or eid in existing_eids:
+                        existing_match = next(
+                            (r for r in e_recs if str(r.get("Email", "")).strip().lower() == em or str(r.get("Employee ID", "")).strip() == eid),
+                            None,
+                        )
+                        if existing_match:
+                            emp_id_remap[eid] = str(existing_match.get("Employee ID", ""))
+                        continue
+                    row_copy = dict(row)
+                    mgr_ref = str(row_copy.get("Manager ID", "")).strip()
+                    if mgr_ref and mgr_ref in emp_id_remap:
+                        row_copy["Manager ID"] = emp_id_remap[mgr_ref]
+                    e_recs.append(row_copy)
+                    existing_emails.add(em)
+                    existing_eids.add(eid)
+                    emp_id_remap[eid] = eid
+                    added_emps.append(row_copy)
+
+                for urow in payload.get("users", []):
+                    uname = str(urow.get("Username", "")).strip().lower()
+                    if uname in existing_usernames:
+                        skipped_usernames.append(uname)
+                        continue
+                    ucopy = dict(urow)
+                    eref = str(ucopy.get("Employee ID", "")).strip()
+                    if eref in emp_id_remap:
+                        ucopy["Employee ID"] = emp_id_remap[eref]
+                    if any(str(r.get("Employee ID", "")).strip() == ucopy["Employee ID"] for r in u_recs):
+                        skipped_usernames.append(uname)
+                        continue
+                    u_recs.append(ucopy)
+                    existing_usernames.add(uname)
+                    added_users.append({k: v for k, v in ucopy.items() if k != "Password Hash"})
+
+                for trow in payload.get("tasks", []):
+                    tid = str(trow.get("Task ID", "")).strip()
+                    if tid in existing_tids:
+                        continue
+                    tcopy = dict(trow)
+                    eref = str(tcopy.get("Assigned Employee ID", "")).strip()
+                    mref = str(tcopy.get("Assigned Manager ID", "")).strip()
+                    if eref in emp_id_remap:
+                        tcopy["Assigned Employee ID"] = emp_id_remap[eref]
+                    if mref in emp_id_remap:
+                        tcopy["Assigned Manager ID"] = emp_id_remap[mref]
+                    t_recs.append(tcopy)
+                    existing_tids.add(tid)
+                    added_tasks.append(tcopy)
+                    tu_recs.append(
+                        {
+                            "Update ID": new_update_id(),
+                            "Task ID": tid,
+                            "Employee ID": tcopy["Assigned Manager ID"],
+                            "Previous Status": "",
+                            "New Status": tcopy["Status"],
+                            "Completion Percentage": tcopy["Completion Percentage"],
+                            "Comment": sanitize_cell_text("Demo task seeded for workspace preview."),
+                            "Updated Date": now,
+                            "Author Role": "admin",
+                        }
+                    )
+
+                replace_sheet_records(e_ws, DATA_WORKBOOK_SHEETS["Employees"], e_recs)
+                replace_sheet_records(u_ws, DATA_WORKBOOK_SHEETS["Users"], u_recs)
+                replace_sheet_records(t_ws, DATA_WORKBOOK_SHEETS["Tasks"], t_recs)
+                replace_sheet_records(tu_ws, DATA_WORKBOOK_SHEETS["TaskUpdates"], tu_recs)
+
+                result = {
+                    "added_employees": len(added_emps),
+                    "added_users": len(added_users),
+                    "added_tasks": len(added_tasks),
+                    "skipped_usernames": skipped_usernames,
+                    "_task_index_rows": added_tasks,
+                    "_employee_count": len(e_recs),
+                    "_task_count": len(t_recs),
+                    "_update_count": len(tu_recs),
+                }
             else:
                 raise ValueError(f"Unsupported operation type: {op_type}")
 
@@ -1349,7 +1450,11 @@ class DriveExcelStorage:
         fid = self.system_files["master_index"]
         raw = await self._run_drive(self.drive.download_file, fid)
         now = utc_now_iso()
-        task_row = result.get("_task_index_row")
+        task_rows: List[Dict[str, Any]] = []
+        if result.get("_task_index_row"):
+            task_rows.append(result["_task_index_row"])
+        if result.get("_task_index_rows"):
+            task_rows.extend(result["_task_index_rows"])
         wb_size = int(result.get("_workbook_size_bytes") or 0)
 
         def _mutate(wb: Any) -> None:
@@ -1363,8 +1468,8 @@ class DriveExcelStorage:
                     if wb_size:
                         rec["FileSizeBytes"] = wb_size
                     rec["LastUpdatedDate"] = now
-                    if task_row:
-                        tdate = str(task_row.get("Created Date", ""))[:10]
+                    for t_row in task_rows:
+                        tdate = str(t_row.get("Created Date", ""))[:10]
                         if tdate:
                             cur_min = str(rec.get("MinTaskDate", "")).strip()[:10]
                             cur_max = str(rec.get("MaxTaskDate", "")).strip()[:10]
@@ -1375,25 +1480,27 @@ class DriveExcelStorage:
                     break
             replace_sheet_records(wb_ws, MASTER_INDEX_SHEETS["Workbooks"], wb_recs)
 
-            if task_row:
+            if task_rows:
                 ix_ws = wb["TaskLocationIndex"]
                 _, ix_recs = sheet_to_records(ix_ws)
-                tid = str(task_row.get("Task ID", ""))
-                existing = next((r for r in ix_recs if str(r.get("TaskID", "")) == tid), None)
-                entry = {
-                    "TaskID": tid,
-                    "WorkbookID": wb_id,
-                    "DriveFileID": drive_file_id,
-                    "AssignedEmployeeID": str(task_row.get("Assigned Employee ID", "")),
-                    "AssignedManagerID": str(task_row.get("Assigned Manager ID", "")),
-                    "Status": str(task_row.get("Status", "")),
-                    "CreatedDate": str(task_row.get("Created Date", "")),
-                    "UpdatedDate": now,
-                }
-                if existing:
-                    existing.update(entry)
-                else:
-                    ix_recs.append(entry)
+                by_tid = {str(r.get("TaskID", "")): r for r in ix_recs}
+                for t_row in task_rows:
+                    tid = str(t_row.get("Task ID", ""))
+                    entry = {
+                        "TaskID": tid,
+                        "WorkbookID": wb_id,
+                        "DriveFileID": drive_file_id,
+                        "AssignedEmployeeID": str(t_row.get("Assigned Employee ID", "")),
+                        "AssignedManagerID": str(t_row.get("Assigned Manager ID", "")),
+                        "Status": str(t_row.get("Status", "")),
+                        "CreatedDate": str(t_row.get("Created Date", "")),
+                        "UpdatedDate": now,
+                    }
+                    if tid in by_tid:
+                        by_tid[tid].update(entry)
+                    else:
+                        ix_recs.append(entry)
+                        by_tid[tid] = entry
                 replace_sheet_records(ix_ws, MASTER_INDEX_SHEETS["TaskLocationIndex"], ix_recs)
 
         new_bytes, _ = mutate_workbook_bytes(raw, MASTER_INDEX_SHEETS, _mutate)

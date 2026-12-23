@@ -452,3 +452,62 @@ def test_concurrent_writes_recovery_and_quota_guard(env):
     assert blocked.status_code == 507
     assert "critically low" in blocked.json()["detail"].lower()
 
+
+def test_seed_demo_accounts_batch_and_idempotency(env):
+    client, storage, fake_drive = env
+    assert client.post("/api/setup/initialize-drive").status_code == 200
+    assert (
+        client.post(
+            "/api/setup/create-admin",
+            json={
+                "full_name": "Admin",
+                "email": "admin@ex.com",
+                "username": "admin",
+                "password": "AdminPassword1!",
+            },
+        ).status_code
+        == 200
+    )
+
+    admin_auth = _login(client, "admin", "AdminPassword1!")
+    admin_h = _hdr(admin_auth["access_token"])
+
+    # Seed 5 managers + 5 employees + 10 tasks in ONE batched write
+    res = client.post(
+        "/api/admin/seed-demo",
+        headers=admin_h,
+        json={"demo_password": "DemoPassword1!", "include_sample_tasks": True},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["added_employees"] == 10
+    assert body["added_users"] == 10
+    assert body["added_tasks"] == 10
+
+    # Idempotency: calling again adds 0 duplicates
+    res2 = client.post(
+        "/api/admin/seed-demo",
+        headers=admin_h,
+        json={"demo_password": "DemoPassword1!", "include_sample_tasks": True},
+    )
+    assert res2.status_code == 200, res2.text
+    assert res2.json()["added_employees"] == 0
+    assert res2.json()["added_users"] == 0
+    assert res2.json()["added_tasks"] == 0
+
+    # manager1 can log in and sees only employee1 + 2 team tasks
+    mgr_auth = _login(client, "manager1", "DemoPassword1!")
+    mgr_h = _hdr(mgr_auth["access_token"])
+    team = client.get("/api/manager/team", headers=mgr_h).json()
+    assert team["total"] == 1
+    assert team["team"][0]["username"] == "employee1"
+    mgr_tasks = client.get("/api/tasks", headers=mgr_h).json()
+    assert mgr_tasks["total"] == 2
+
+    # employee1 can log in and cannot call admin seed endpoint
+    emp_auth = _login(client, "employee1", "DemoPassword1!")
+    emp_h = _hdr(emp_auth["access_token"])
+    assert client.post("/api/admin/seed-demo", headers=emp_h, json={"demo_password": "DemoPassword1!"}).status_code == 403
+    emp_tasks = client.get("/api/tasks", headers=emp_h).json()
+    assert emp_tasks["total"] == 2
+

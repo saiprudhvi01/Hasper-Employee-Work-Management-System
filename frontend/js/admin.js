@@ -188,7 +188,10 @@
       <div class="card">
         <div class="card-header">
           <div><h3 class="card-title">Employees Directory</h3><div class="card-subtitle">Manage staff profiles, manager assignments, and login accounts.</div></div>
-          <button class="btn btn-primary" id="btn-add-emp">+ Add Employee</button>
+          <div class="flex-gap">
+            <button class="btn btn-secondary" id="btn-seed-demo">+ Add 5 Manager &amp; 5 Employee Demos</button>
+            <button class="btn btn-primary" id="btn-add-emp">+ Add Employee</button>
+          </div>
         </div>
         <div class="card-body">
           <div class="toolbar">
@@ -270,12 +273,77 @@
     };
 
     container.querySelector("#btn-add-emp").onclick = () => openEmployeeModal(null, fetchAndDraw);
+    container.querySelector("#btn-seed-demo").onclick = () => openSeedDemoModal(fetchAndDraw);
     container.querySelector("#emp-export").onclick = () =>
       apiDownload("/api/reports/export?type=employees", "employees_report.xlsx").catch((e) => toast(e.message, "error"));
     container.querySelector("#emp-q").oninput = () => fetchAndDraw();
     container.querySelector("#emp-dept").onchange = () => fetchAndDraw();
     container.querySelector("#emp-status").onchange = () => fetchAndDraw();
     await fetchAndDraw();
+  }
+
+  function openSeedDemoModal(onDone) {
+    const ov = openModal({
+      title: "Add 5 Demo Managers & 5 Demo Employees",
+      wide: true,
+      bodyHtml: `
+        <p class="cell-sub" style="margin-top:0;line-height:1.6;">
+          Creates <strong>manager1–manager5</strong> and <strong>employee1–employee5</strong> (one employee assigned to each manager across Operations, Engineering, Marketing, Sales, and Finance) in <strong>one single Google Drive Excel write</strong>. Existing demo usernames are safely skipped.
+        </p>
+        <form id="seed-demo-form" class="field" style="gap:12px;">
+          <div class="field">
+            <label>Temporary Password for All 10 Demo Accounts (min 8 chars) *</label>
+            <div class="flex-gap">
+              <input type="text" id="sd-pass" minlength="8" placeholder="Choose a temporary password (e.g. Demo@2026)" required style="flex:1;">
+              <button type="button" class="btn btn-secondary" id="sd-gen">Generate</button>
+            </div>
+          </div>
+          <label class="checkbox-row"><input type="checkbox" id="sd-tasks" checked> Also create 10 realistic sample tasks across the 5 teams</label>
+          <div class="flex-gap" style="justify-content:flex-end;">
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="sd-submit">Add Demo Accounts to Drive</button>
+          </div>
+        </form>
+        <div id="sd-result" class="mt-2"></div>`,
+    });
+    ov.querySelector("#sd-gen").onclick = () => {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$";
+      let pw = "";
+      for (let i = 0; i < 12; i++) pw += chars[Math.floor(Math.random() * chars.length)];
+      ov.querySelector("#sd-pass").value = pw;
+    };
+    ov.querySelector("#seed-demo-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = ov.querySelector("#sd-submit");
+      const pw = ov.querySelector("#sd-pass").value;
+      const includeTasks = ov.querySelector("#sd-tasks").checked;
+      btn.disabled = true;
+      btn.textContent = "Saving 10 accounts to Drive...";
+      try {
+        const res = await apiFetch("/api/admin/seed-demo", {
+          method: "POST",
+          body: { demo_password: pw, include_sample_tasks: includeTasks },
+        });
+        toast(`Added ${res.added_users} demo account(s) and ${res.added_tasks} task(s)!`, "success", 5000);
+        ov.querySelector("#seed-demo-form").classList.add("hidden");
+        ov.querySelector("#sd-result").innerHTML = `
+          <div class="alert alert-success">
+            Saved to Google Drive! Added <strong>${res.added_employees}</strong> employee rows, <strong>${res.added_users}</strong> login accounts, and <strong>${res.added_tasks}</strong> sample tasks.
+            ${res.skipped_usernames.length ? `<br>Skipped existing: ${esc(res.skipped_usernames.join(", "))}` : ""}
+          </div>
+          <div class="cell-sub mb-2">Shared temporary password: <code style="user-select:all;font-weight:700;">${esc(pw)}</code></div>
+          <div class="table-wrap"><table><thead><tr><th>Username</th><th>Role</th><th>Name</th><th>Department</th><th>Manager</th></tr></thead><tbody>
+            ${(res.accounts || []).map((a) => `<tr><td class="mono cell-primary">${esc(a.username)}</td><td>${roleBadge(a.role)}</td><td>${esc(a.name)}</td><td>${esc(a.department)}</td><td>${esc(a.manager)}</td></tr>`).join("")}
+          </tbody></table></div>
+          <div class="mt-2" style="text-align:right;"><button type="button" class="btn btn-primary" onclick="closeModal()">Done</button></div>`;
+        cachedEmployees = [];
+        onDone();
+      } catch (err) {
+        toast(err.message, "error");
+        btn.disabled = false;
+        btn.textContent = "Add Demo Accounts to Drive";
+      }
+    };
   }
 
   async function openEmployeeModal(emp, onDone) {

@@ -24,11 +24,15 @@ from backend.api.schemas import (
     UserCreateRequest,
     UserUpdateRequest,
 )
+from datetime import timedelta
+
+from pydantic import BaseModel, Field
+
 from backend.auth.deps import CurrentUser, require_admin
 from backend.auth.security import hash_password
 from backend.recovery.manager import RecoveryManager
 from backend.storage.engine import DriveExcelStorage, compute_task_metrics
-from backend.utils.datetime_utils import format_date_str, today_iso, utc_now_iso
+from backend.utils.datetime_utils import format_date_str, today_iso, utc_now, utc_now_iso
 from backend.utils.ids import new_employee_id, new_user_id
 from backend.utils.validation import (
     sanitize_cell_text,
@@ -616,5 +620,163 @@ async def update_settings_route(
             activity_description=f"Updated system settings: {', '.join(updates.keys())}.",
         )
         return {"success": True, "operation_id": out["operation_id"], "updated": updates}
+    except Exception as exc:
+        raise handle_storage_error(exc)
+
+
+class SeedDemoRequest(BaseModel):
+    demo_password: str = Field(..., min_length=8, max_length=128)
+    include_sample_tasks: bool = True
+
+
+@router.post("/seed-demo")
+async def seed_demo_accounts(
+    payload: SeedDemoRequest,
+    request: Request,
+    current_user: CurrentUser = Depends(require_admin),
+):
+    """Idempotently add 5 demo Manager accounts + 5 demo Employee accounts (+ optional 10 sample tasks) in ONE batched Drive write."""
+    storage: DriveExcelStorage = request.app.state.storage
+    ensure_storage_ready(storage)
+    cfg = await storage.get_config(use_cache=True)
+    min_len = int(float(cfg.get("password_min_length", 8)))
+    try:
+        validate_password(payload.demo_password, min_length=min_len)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    now = utc_now_iso()
+    today = utc_now().date()
+    pw_hash = hash_password(payload.demo_password)
+
+    demo_managers = [
+        ("EMP-DMGR01", "USR-DMGR01", "manager1", "Arjun Mehta", "manager1@demo.local", "+91-9000000101", "Operations", "Operations Manager"),
+        ("EMP-DMGR02", "USR-DMGR02", "manager2", "Priya Nair", "manager2@demo.local", "+91-9000000102", "Engineering", "Engineering Manager"),
+        ("EMP-DMGR03", "USR-DMGR03", "manager3", "Rahul Verma", "manager3@demo.local", "+91-9000000103", "Marketing", "Marketing Manager"),
+        ("EMP-DMGR04", "USR-DMGR04", "manager4", "Sneha Iyer", "manager4@demo.local", "+91-9000000104", "Sales", "Sales Manager"),
+        ("EMP-DMGR05", "USR-DMGR05", "manager5", "Vikram Rao", "manager5@demo.local", "+91-9000000105", "Finance", "Finance Manager"),
+    ]
+    demo_employees = [
+        ("EMP-DEMP01", "USR-DEMP01", "employee1", "Ananya Sharma", "employee1@demo.local", "+91-9000000201", "Operations", "Operations Analyst", "EMP-DMGR01"),
+        ("EMP-DEMP02", "USR-DEMP02", "employee2", "Karthik Reddy", "employee2@demo.local", "+91-9000000202", "Engineering", "Software Engineer", "EMP-DMGR02"),
+        ("EMP-DEMP03", "USR-DEMP03", "employee3", "Meera Krishnan", "employee3@demo.local", "+91-9000000203", "Marketing", "Content Strategist", "EMP-DMGR03"),
+        ("EMP-DEMP04", "USR-DEMP04", "employee4", "Rohan Kulkarni", "employee4@demo.local", "+91-9000000204", "Sales", "Account Executive", "EMP-DMGR04"),
+        ("EMP-DEMP05", "USR-DEMP05", "employee5", "Divya Menon", "employee5@demo.local", "+91-9000000205", "Finance", "Financial Analyst", "EMP-DMGR05"),
+    ]
+
+    emp_rows = []
+    usr_rows = []
+    accounts_summary = []
+
+    for eid, uid, uname, name, email, phone, dept, desig in demo_managers:
+        emp_rows.append(
+            {
+                "Employee ID": eid,
+                "Full Name": name,
+                "Email": email,
+                "Phone": phone,
+                "Department": dept,
+                "Designation": desig,
+                "Manager ID": "",
+                "Joining Date": today_iso(),
+                "Account Status": "Active",
+                "Created Date": now,
+            }
+        )
+        usr_rows.append(
+            {
+                "User ID": uid,
+                "Employee ID": eid,
+                "Username": uname,
+                "Password Hash": pw_hash,
+                "Role": "manager",
+                "Account Status": "Active",
+                "Created Date": now,
+                "Last Login": "",
+                "Token Version": 1,
+            }
+        )
+        accounts_summary.append({"username": uname, "role": "manager", "name": name, "department": dept, "manager": "—"})
+
+    mgr_names = {m[0]: m[3] for m in demo_managers}
+    for eid, uid, uname, name, email, phone, dept, desig, mid in demo_employees:
+        emp_rows.append(
+            {
+                "Employee ID": eid,
+                "Full Name": name,
+                "Email": email,
+                "Phone": phone,
+                "Department": dept,
+                "Designation": desig,
+                "Manager ID": mid,
+                "Joining Date": today_iso(),
+                "Account Status": "Active",
+                "Created Date": now,
+            }
+        )
+        usr_rows.append(
+            {
+                "User ID": uid,
+                "Employee ID": eid,
+                "Username": uname,
+                "Password Hash": pw_hash,
+                "Role": "employee",
+                "Account Status": "Active",
+                "Created Date": now,
+                "Last Login": "",
+                "Token Version": 1,
+            }
+        )
+        accounts_summary.append({"username": uname, "role": "employee", "name": name, "department": dept, "manager": mgr_names.get(mid, mid)})
+
+    task_rows = []
+    if payload.include_sample_tasks:
+        sample_specs = [
+            ("TSK-DEMO01", "Monthly Vendor Audit", "Review Q4 vendor SLAs and flag renewals.", "EMP-DEMP01", "EMP-DMGR01", "High", -2, 3, "In Progress", 65),
+            ("TSK-DEMO02", "Update SOP Documentation", "Consolidate dispatch workflow checklists.", "EMP-DEMP01", "EMP-DMGR01", "Medium", -7, -1, "In Progress", 40),
+            ("TSK-DEMO03", "Optimize Report Export Speed", "Profile Excel export generation and reduce memory usage.", "EMP-DEMP02", "EMP-DMGR02", "Critical", -3, 2, "In Progress", 75),
+            ("TSK-DEMO04", "Automate Staging Smoke Checks", "Add API health check script for post-deploy verification.", "EMP-DEMP02", "EMP-DMGR02", "Low", -10, -2, "Completed", 100),
+            ("TSK-DEMO05", "Launch Holiday Email Campaign", "Finalize copy, graphics, and segment lists.", "EMP-DEMP03", "EMP-DMGR03", "High", -1, 5, "In Progress", 50),
+            ("TSK-DEMO06", "Social Calendar Review", "Draft next month's LinkedIn post schedule.", "EMP-DEMP03", "EMP-DMGR03", "Low", 0, 7, "Not Started", 0),
+            ("TSK-DEMO07", "Enterprise Lead Follow-ups", "Reach out to 15 inbound enterprise inquiries.", "EMP-DEMP04", "EMP-DMGR04", "High", -4, 1, "On Hold", 30),
+            ("TSK-DEMO08", "Prepare Client Pitch Deck", "Customize case studies for healthcare prospect.", "EMP-DEMP04", "EMP-DMGR04", "Medium", -6, -1, "Completed", 100),
+            ("TSK-DEMO09", "Reconcile Travel Expenses", "Verify receipts and close monthly expense sheet.", "EMP-DEMP05", "EMP-DMGR05", "Medium", -2, 4, "In Progress", 55),
+            ("TSK-DEMO10", "Budget Forecast Summary", "Prepare department variance report for leadership.", "EMP-DEMP05", "EMP-DMGR05", "Critical", -5, -2, "Not Started", 0),
+        ]
+        for tid, title, desc, eid, mid, prio, start_off, due_off, st, pct in sample_specs:
+            task_rows.append(
+                {
+                    "Task ID": tid,
+                    "Task Title": title,
+                    "Description": desc,
+                    "Assigned Employee ID": eid,
+                    "Assigned Manager ID": mid,
+                    "Priority": prio,
+                    "Start Date": (today + timedelta(days=start_off)).isoformat(),
+                    "Due Date": (today + timedelta(days=due_off)).isoformat(),
+                    "Status": st,
+                    "Completion Percentage": pct,
+                    "Created Date": now,
+                    "Updated Date": now,
+                    "Employee Comments": "",
+                    "Manager Comments": "",
+                }
+            )
+
+    try:
+        out = await storage.execute_write(
+            op_type="seed_demo_data",
+            payload={"employees": emp_rows, "users": usr_rows, "tasks": task_rows},
+            target_record="DEMO_ACCOUNTS_BATCH",
+            actor_user_id=current_user.user_id,
+            activity_action="DEMO_ACCOUNTS_SEEDED",
+            activity_description="Added demo accounts batch (5 managers, 5 employees) via Admin Console.",
+        )
+        return {
+            "success": True,
+            "operation_id": out["operation_id"],
+            **out["result"],
+            "accounts": accounts_summary,
+        }
     except Exception as exc:
         raise handle_storage_error(exc)
