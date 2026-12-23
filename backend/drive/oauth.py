@@ -9,14 +9,15 @@ from __future__ import annotations
 import secrets
 import time
 import urllib.parse
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Tuple
 
 from google_auth_oauthlib.flow import Flow
 
 from backend.config import get_settings
 
 _STATE_TTL_SECONDS = 600
-_pending_states: Dict[str, float] = {}
+# Maps OAuth state -> (monotonic_expiry, pkce_code_verifier)
+_pending_states: Dict[str, Tuple[float, Optional[str]]] = {}
 
 
 def _build_client_config() -> Dict[str, Any]:
@@ -38,7 +39,7 @@ def _build_client_config() -> Dict[str, Any]:
 
 def _prune_states() -> None:
     now = time.monotonic()
-    expired = [k for k, exp in _pending_states.items() if exp < now]
+    expired = [k for k, (exp, _) in _pending_states.items() if exp < now]
     for k in expired:
         _pending_states.pop(k, None)
 
@@ -47,7 +48,6 @@ def create_authorization_url() -> Dict[str, str]:
     settings = get_settings()
     _prune_states()
     state = secrets.token_urlsafe(32)
-    _pending_states[state] = time.monotonic() + _STATE_TTL_SECONDS
 
     flow = Flow.from_client_config(
         _build_client_config(),
@@ -60,23 +60,41 @@ def create_authorization_url() -> Dict[str, str]:
         include_granted_scopes="false",
         state=state,
     )
+    # Persist PKCE code_verifier (generated automatically by google-auth-oauthlib >= 1.2)
+    # in memory for the matching callback request.
+    code_verifier = getattr(flow, "code_verifier", None)
+    _pending_states[state] = (time.monotonic() + _STATE_TTL_SECONDS, code_verifier)
     return {"authorization_url": auth_url, "state": state}
 
 
-def verify_and_consume_state(state: str) -> bool:
+def consume_oauth_state(state: str) -> Tuple[bool, Optional[str]]:
     _prune_states()
-    exp = _pending_states.pop(state, None)
-    return exp is not None and exp >= time.monotonic()
+    entry = _pending_states.pop(state, None)
+    if entry is None:
+        return False, None
+    exp, code_verifier = entry
+    if exp < time.monotonic():
+        return False, None
+    return True, code_verifier
 
 
-def exchange_code_for_tokens(code: str) -> Dict[str, Any]:
+def verify_and_consume_state(state: str) -> bool:
+    valid, _ = consume_oauth_state(state)
+    return valid
+
+
+def exchange_code_for_tokens(code: str, code_verifier: Optional[str] = None) -> Dict[str, Any]:
     settings = get_settings()
     flow = Flow.from_client_config(
         _build_client_config(),
         scopes=settings.google_scopes,
         redirect_uri=settings.google_redirect_uri,
     )
-    flow.fetch_token(code=code)
+    if code_verifier:
+        flow.code_verifier = code_verifier
+        flow.fetch_token(code=code, code_verifier=code_verifier)
+    else:
+        flow.fetch_token(code=code)
     creds = flow.credentials
     return {
         "refresh_token": creds.refresh_token or "",

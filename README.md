@@ -150,19 +150,24 @@ This project is pre-configured so **one FastAPI Web Service** serves **both** th
    - `SETUP_TOKEN` = *(generate with `python -c "import secrets; print(secrets.token_urlsafe(32))"`)*
    - `GOOGLE_CLIENT_ID` = *(from Google Cloud Console)*
    - `GOOGLE_CLIENT_SECRET` = *(from Google Cloud Console)*
-   - `GOOGLE_REDIRECT_URI` = `https://YOUR-SERVICE-NAME.onrender.com/api/setup/oauth/callback`
+   - `GOOGLE_REDIRECT_URI` = `https://hasper-employee-work-management-system.onrender.com/api/setup/oauth/callback`
    - `GOOGLE_REFRESH_TOKEN` = *(fill in during Part 4 below)*
-4. **[YOUR ACTION]** Go back to **Google Cloud Console → Credentials → your OAuth Client ID** and add the exact Redirect URI:
-   ```text
-   https://YOUR-SERVICE-NAME.onrender.com/api/setup/oauth/callback
-   ```
+4. **[YOUR ACTION]** Go back to **Google Cloud Console → Credentials → your OAuth Client ID** and configure:
+   - **Authorized JavaScript origins:**
+     ```text
+     https://hasper-employee-work-management-system.onrender.com
+     ```
+   - **Authorized redirect URIs:**
+     ```text
+     https://hasper-employee-work-management-system.onrender.com/api/setup/oauth/callback
+     ```
    Save changes.
 
 *(Optional: If you ever want to host the frontend separately on a Render Static Site, set `API_BASE_URL` on the Static Site with build command `node build-config.js`, and set `FRONTEND_ORIGINS` on the backend.)*
 
 ### Part 4: Connect Google Drive & Create First Admin Account
 
-1. **[YOUR ACTION]** Open `https://YOUR-FRONTEND-NAME.onrender.com/setup.html` in your browser.
+1. **[YOUR ACTION]** Open `https://hasper-employee-work-management-system.onrender.com/setup.html` in your browser.
 2. **[YOUR ACTION]** Enter your `SETUP_TOKEN` and click **Connect Google Account**.
 3. **[YOUR ACTION]** Sign in with your personal Gmail account and grant access. (If you see "Google hasn't verified this app", click *Advanced → Go to [App Name]*.)
 4. **[YOUR ACTION]** The callback page displays your **`GOOGLE_REFRESH_TOKEN` ONCE**. Copy it immediately and paste it into **Render → Backend Service → Environment → `GOOGLE_REFRESH_TOKEN`**, then save (Render will redeploy with the token permanently stored in environment variables).

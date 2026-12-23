@@ -28,12 +28,14 @@ services:
         value: "480"
       - key: SETUP_TOKEN
         generateValue: true
+      - key: FRONTEND_ORIGINS
+        value: https://hasper-employee-work-management-system.onrender.com
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: GOOGLE_REDIRECT_URI
-        sync: false
+        value: https://hasper-employee-work-management-system.onrender.com/api/setup/oauth/callback
       - key: GOOGLE_REFRESH_TOKEN
         sync: false
       - key: DRIVE_ROOT_FOLDER_ID

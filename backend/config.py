@@ -48,7 +48,10 @@ class Settings:
     )
     frontend_origins: List[str] = field(
         default_factory=lambda: _parse_origins(
-            os.getenv("FRONTEND_ORIGINS", "http://localhost:5500,http://127.0.0.1:5500,http://localhost:8000")
+            os.getenv(
+                "FRONTEND_ORIGINS",
+                "https://hasper-employee-work-management-system.onrender.com,http://localhost:5500,http://127.0.0.1:5500,http://localhost:8000",
+            )
         )
     )
 
@@ -65,7 +68,10 @@ class Settings:
     google_client_secret: str = field(default_factory=lambda: os.getenv("GOOGLE_CLIENT_SECRET", "").strip())
     google_redirect_uri: str = field(
         default_factory=lambda: os.getenv(
-            "GOOGLE_REDIRECT_URI", "http://localhost:8000/api/setup/oauth/callback"
+            "GOOGLE_REDIRECT_URI",
+            "https://hasper-employee-work-management-system.onrender.com/api/setup/oauth/callback"
+            if os.getenv("APP_ENV", "development").strip().lower() == "production"
+            else "http://localhost:8000/api/setup/oauth/callback",
         ).strip()
     )
     google_refresh_token: str = field(default_factory=lambda: os.getenv("GOOGLE_REFRESH_TOKEN", "").strip())

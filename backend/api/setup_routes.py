@@ -21,9 +21,9 @@ from backend.config import get_settings
 from backend.drive.client import DriveAuthError, GoogleDriveClient
 from backend.drive.oauth import (
     build_oauth_redirect_hint,
+    consume_oauth_state,
     create_authorization_url,
     exchange_code_for_tokens,
-    verify_and_consume_state,
 )
 from backend.recovery.manager import RecoveryManager
 from backend.storage.engine import DriveExcelStorage
@@ -118,7 +118,8 @@ async def oauth_callback(request: Request, code: str = "", state: str = "", erro
             f"<h2>Google Authorization Cancelled or Failed</h2><p>{html.escape(error)}</p>"
             f"<p>Return to the Setup Wizard to try again.</p></body></html>",
         )
-    if not code or not state or not verify_and_consume_state(state):
+    valid_state, code_verifier = consume_oauth_state(state) if (code and state) else (False, None)
+    if not code or not state or not valid_state:
         return HTMLResponse(
             status_code=400,
             content="<html><body style='font-family:sans-serif;padding:40px;max-width:680px;margin:auto'>"
@@ -126,7 +127,7 @@ async def oauth_callback(request: Request, code: str = "", state: str = "", erro
         )
 
     try:
-        tokens = exchange_code_for_tokens(code)
+        tokens = exchange_code_for_tokens(code, code_verifier=code_verifier)
     except Exception as exc:
         logger.exception("OAuth token exchange failed")
         return HTMLResponse(
