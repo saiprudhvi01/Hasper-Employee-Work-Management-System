@@ -36,9 +36,7 @@
   };
 
   function navigate(view) {
-    document.querySelectorAll("#admin-nav .nav-item[data-view]").forEach((b) => {
-      b.classList.toggle("active", b.dataset.view === view);
-    });
+    syncActiveNav("#admin-nav", view);
     titleEl.textContent = titles[view] || "Admin Console";
     if (window.__closeMobileSidebar) window.__closeMobileSidebar();
     renderView(view).catch((err) => {
@@ -49,6 +47,7 @@
   document.querySelectorAll("#admin-nav .nav-item[data-view]").forEach((btn) => {
     btn.onclick = () => navigate(btn.dataset.view);
   });
+  bindMobileDock(navigate);
 
   async function loadEmployeesCache() {
     const res = await apiFetch("/api/admin/employees");
@@ -173,6 +172,7 @@
         </div>
       </div>`;
 
+    init3DTilt(container);
     container.querySelector("#dash-view-tasks").onclick = () => navigate("tasks");
     container.querySelector("#dash-open-storage").onclick = () => navigate("storage");
     container.querySelector("#dash-open-workbooks").onclick = () => navigate("workbooks");
@@ -284,28 +284,35 @@
 
   function openSeedDemoModal(onDone) {
     const ov = openModal({
-      title: "Add 5 Demo Managers & 5 Demo Employees",
+      title: "Add 5 Managers, 5 Employees & MD Account",
       wide: true,
       bodyHtml: `
         <p class="cell-sub" style="margin-top:0;line-height:1.6;">
-          Creates <strong>manager1–manager5</strong> and <strong>employee1–employee5</strong> (one employee assigned to each manager across Operations, Engineering, Marketing, Sales, and Finance) in <strong>one single Google Drive Excel write</strong>. Existing demo usernames are safely skipped.
+          Creates <strong>manager1–manager5</strong>, <strong>employee1–employee5</strong>, and optionally the <strong>MD (Managing Director)</strong> executive login in <strong>one single Google Drive Excel write</strong>. Existing usernames are skipped safely.
         </p>
         <form id="seed-demo-form" class="field" style="gap:12px;">
           <div class="field">
-            <label>Temporary Password for All 10 Demo Accounts (min 8 chars) *</label>
+            <label>Temporary Password for 10 Demo Accounts (min 8 chars) *</label>
             <div class="flex-gap">
               <input type="text" id="sd-pass" minlength="8" placeholder="Choose a temporary password (e.g. Demo@2026)" required style="flex:1;">
               <button type="button" class="btn btn-secondary" id="sd-gen">Generate</button>
             </div>
           </div>
+          <label class="checkbox-row"><input type="checkbox" id="sd-inc-md" checked> Also create Managing Director (MD) executive account</label>
+          <div id="sd-md-fields" class="form-grid">
+            <div class="field"><label>MD Username</label><input type="text" id="sd-md-user" value="md" required></div>
+            <div class="field"><label>MD Password (min 6 chars; blank = same as demo)</label><input type="text" id="sd-md-pass" minlength="6" placeholder="Enter MD password"></div>
+          </div>
           <label class="checkbox-row"><input type="checkbox" id="sd-tasks" checked> Also create 10 realistic sample tasks across the 5 teams</label>
           <div class="flex-gap" style="justify-content:flex-end;">
             <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
-            <button type="submit" class="btn btn-primary" id="sd-submit">Add Demo Accounts to Drive</button>
+            <button type="submit" class="btn btn-primary" id="sd-submit">Save Accounts to Drive</button>
           </div>
         </form>
         <div id="sd-result" class="mt-2"></div>`,
     });
+    const incMdChk = ov.querySelector("#sd-inc-md");
+    incMdChk.onchange = () => ov.querySelector("#sd-md-fields").classList.toggle("hidden", !incMdChk.checked);
     ov.querySelector("#sd-gen").onclick = () => {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$";
       let pw = "";
@@ -317,21 +324,30 @@
       const btn = ov.querySelector("#sd-submit");
       const pw = ov.querySelector("#sd-pass").value;
       const includeTasks = ov.querySelector("#sd-tasks").checked;
+      const includeMd = incMdChk.checked;
+      const mdUser = ov.querySelector("#sd-md-user").value.trim() || "md";
+      const mdPass = ov.querySelector("#sd-md-pass").value;
       btn.disabled = true;
-      btn.textContent = "Saving 10 accounts to Drive...";
+      btn.textContent = "Saving accounts to Drive...";
       try {
         const res = await apiFetch("/api/admin/seed-demo", {
           method: "POST",
-          body: { demo_password: pw, include_sample_tasks: includeTasks },
+          body: {
+            demo_password: pw,
+            include_sample_tasks: includeTasks,
+            include_md: includeMd,
+            md_username: mdUser,
+            md_password: mdPass,
+          },
         });
-        toast(`Added ${res.added_users} demo account(s) and ${res.added_tasks} task(s)!`, "success", 5000);
+        toast(`Added ${res.added_users} account(s) and ${res.added_tasks} task(s)!`, "success", 5000);
         ov.querySelector("#seed-demo-form").classList.add("hidden");
         ov.querySelector("#sd-result").innerHTML = `
           <div class="alert alert-success">
             Saved to Google Drive! Added <strong>${res.added_employees}</strong> employee rows, <strong>${res.added_users}</strong> login accounts, and <strong>${res.added_tasks}</strong> sample tasks.
             ${res.skipped_usernames.length ? `<br>Skipped existing: ${esc(res.skipped_usernames.join(", "))}` : ""}
           </div>
-          <div class="cell-sub mb-2">Shared temporary password: <code style="user-select:all;font-weight:700;">${esc(pw)}</code></div>
+          <div class="cell-sub mb-2">Demo password: <code style="user-select:all;font-weight:700;">${esc(pw)}</code>${includeMd && mdPass ? ` &middot; MD password: <code style="user-select:all;font-weight:700;">${esc(mdPass)}</code>` : ""}</div>
           <div class="table-wrap"><table><thead><tr><th>Username</th><th>Role</th><th>Name</th><th>Department</th><th>Manager</th></tr></thead><tbody>
             ${(res.accounts || []).map((a) => `<tr><td class="mono cell-primary">${esc(a.username)}</td><td>${roleBadge(a.role)}</td><td>${esc(a.name)}</td><td>${esc(a.department)}</td><td>${esc(a.manager)}</td></tr>`).join("")}
           </tbody></table></div>
@@ -341,7 +357,7 @@
       } catch (err) {
         toast(err.message, "error");
         btn.disabled = false;
-        btn.textContent = "Add Demo Accounts to Drive";
+        btn.textContent = "Save Accounts to Drive";
       }
     };
   }
@@ -372,7 +388,7 @@
             <div id="ef-acct-fields" class="full form-grid hidden">
               <div class="field"><label>Username *</label><input type="text" id="ef-user" placeholder="e.g. jane.smith"></div>
               <div class="field"><label>Password (min 8 chars) *</label><input type="password" id="ef-pass" minlength="8"></div>
-              <div class="field"><label>Role *</label><select id="ef-role"><option value="employee">Employee</option><option value="manager">Manager</option><option value="admin">Admin</option></select></div>
+              <div class="field"><label>Role *</label><select id="ef-role"><option value="employee">Employee</option><option value="manager">Manager</option><option value="md">Managing Director (MD)</option><option value="admin">Admin</option></select></div>
             </div>
           ` : ""}
           <div class="full flex-gap" style="justify-content:flex-end;margin-top:6px;">
@@ -499,6 +515,7 @@
               <div class="field"><label>Role</label><select id="ue-role">
                 <option value="employee" ${u.role === "employee" ? "selected" : ""}>Employee</option>
                 <option value="manager" ${u.role === "manager" ? "selected" : ""}>Manager</option>
+                <option value="md" ${u.role === "md" ? "selected" : ""}>Managing Director (MD)</option>
                 <option value="admin" ${u.role === "admin" ? "selected" : ""}>Admin</option>
               </select></div>
               <div class="field"><label>Account Status</label><select id="ue-status">
@@ -562,7 +579,7 @@
           <div class="field"><label>Employee *</label><select id="mu-emp" required>${opts}</select></div>
           <div class="field"><label>Username *</label><input type="text" id="mu-user" minlength="3" required></div>
           <div class="field"><label>Password (min 8 chars) *</label><input type="password" id="mu-pass" minlength="8" required></div>
-          <div class="field"><label>Role *</label><select id="mu-role"><option value="employee">Employee</option><option value="manager">Manager</option><option value="admin">Admin</option></select></div>
+          <div class="field"><label>Role *</label><select id="mu-role"><option value="employee">Employee</option><option value="manager">Manager</option><option value="md">Managing Director (MD)</option><option value="admin">Admin</option></select></div>
           <button type="submit" class="btn btn-primary">Create Account</button>
         </form>`,
     });

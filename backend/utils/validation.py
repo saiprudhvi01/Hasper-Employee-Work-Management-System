@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-ROLES = ("admin", "manager", "employee")
+ROLES = ("admin", "md", "manager", "employee")
 ACCOUNT_STATUSES = ("Active", "Inactive")
 TASK_PRIORITIES = ("Low", "Medium", "High", "Critical")
 TASK_STATUSES = ("Not Started", "In Progress", "On Hold", "Completed")

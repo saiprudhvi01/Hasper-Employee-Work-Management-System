@@ -4,24 +4,27 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="api-base-url" content="__API_BASE_URL__">
-  <title>Sign In — Employee Work Management</title>
+  <title>Sign In — Hasper Work Management</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+  <div class="auth-theme-corner">
+    <button class="theme-toggle" data-theme-toggle>🌙 <span class="tt-label">Dark</span></button>
+  </div>
   <div class="auth-page">
     <div class="auth-split">
       <div class="auth-brand-panel">
         <div>
-          <div class="brand-mark">EW</div>
-          <h1>Employee Work Management</h1>
-          <p>A modern workspace for assigning, tracking, and reviewing work across your team — powered by Excel workbooks securely stored in your personal Google Drive.</p>
+          <div class="brand-mark">H</div>
+          <h1>Hasper Employee Work Management</h1>
+          <p>A fast, modern 3D workspace for teams, managers, administrators, and the Managing Director — backed securely by Excel workbooks in Google Drive.</p>
           <ul class="auth-features">
-            <li>Role-based dashboards for Admin, Managers &amp; Employees</li>
-            <li>Live task progress, priorities, deadlines &amp; feedback</li>
-            <li>Audit logging &amp; durable Drive-based operation journal</li>
-            <li>One-click Excel report exports &amp; historical archive search</li>
+            <li>Executive MD Live Pulse — see what every employee is doing now</li>
+            <li>Cross-team Manager assignment across all Hasper staff</li>
+            <li>Simple, mobile-ready Employee progress updates</li>
+            <li>Light &amp; Dark themes with real-time Excel exports</li>
           </ul>
         </div>
         <div style="font-size:12px;color:#94a3b8;margin-top:24px;">
@@ -31,18 +34,18 @@
 
       <div class="auth-form-panel">
         <h2>Welcome back</h2>
-        <p class="sub">Sign in with your assigned username and password.</p>
+        <p class="sub">Sign in with your Hasper username and password.</p>
         <div id="login-alert"></div>
         <form id="login-form" style="display:flex;flex-direction:column;gap:14px;">
           <div class="field">
             <label for="username">Username</label>
-            <input type="text" id="username" placeholder="e.g. john.doe" autocomplete="username" required>
+            <input type="text" id="username" placeholder="e.g. md, manager1, employee1" autocomplete="username" required>
           </div>
           <div class="field">
             <label for="password">Password</label>
             <input type="password" id="password" placeholder="Enter your password" autocomplete="current-password" required>
           </div>
-          <button type="submit" class="btn btn-primary btn-block" id="login-btn" style="padding:10px;">
+          <button type="submit" class="btn btn-primary btn-block" id="login-btn" style="padding:11px;">
             Sign In
           </button>
         </form>

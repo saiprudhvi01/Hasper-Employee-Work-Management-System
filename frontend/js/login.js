@@ -37,6 +37,7 @@
       AuthSession.setSession(data.access_token, data.user);
       const role = (data.user.role || "").toLowerCase();
       if (role === "admin") window.location.href = "admin/index.html";
+      else if (role === "md") window.location.href = "md/index.html";
       else if (role === "manager") window.location.href = "manager/index.html";
       else window.location.href = "employee/index.html";
     } catch (err) {

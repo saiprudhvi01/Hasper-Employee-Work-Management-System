@@ -16,9 +16,7 @@
   };
 
   function navigate(view) {
-    document.querySelectorAll("#emp-nav .nav-item[data-view]").forEach((b) => {
-      b.classList.toggle("active", b.dataset.view === view);
-    });
+    syncActiveNav("#emp-nav", view);
     titleEl.textContent = titles[view] || "My Workspace";
     if (window.__closeMobileSidebar) window.__closeMobileSidebar();
     renderView(view).catch((err) => {
@@ -28,6 +26,7 @@
   document.querySelectorAll("#emp-nav .nav-item[data-view]").forEach((b) => {
     b.onclick = () => navigate(b.dataset.view);
   });
+  bindMobileDock(navigate);
 
   async function renderView(view) {
     if (view === "dashboard") return renderDashboard();
@@ -79,6 +78,7 @@
             : emptyState("You're all caught up!", "No pending tasks are currently assigned to you.")}
         </div>
       </div>`;
+    init3DTilt(container);
     container.querySelector("#em-see-all").onclick = () => navigate("tasks");
     container.querySelectorAll("[data-update-task]").forEach((b) => {
       b.onclick = () => openUpdateProgressModal(b.dataset.updateTask, renderDashboard);
@@ -112,6 +112,7 @@
       const box = container.querySelector("#et-box");
       if (!data.tasks.length) { box.innerHTML = emptyState("No tasks found", "No assigned tasks match your filter."); return; }
       box.innerHTML = `<div class="task-card-grid">${data.tasks.map(taskCardHtml).join("")}</div>`;
+      init3DTilt(box);
       box.querySelectorAll("[data-update-task]").forEach((b) => {
         b.onclick = () => openUpdateProgressModal(b.dataset.updateTask, draw);
       });

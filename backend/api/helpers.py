@@ -151,10 +151,12 @@ def get_manager_team_ids(manager_employee_id: str, employees: List[Dict[str, Any
 
 
 def can_access_task(user: CurrentUser, task: Dict[str, Any], team_ids: Set[str]) -> bool:
-    if user.role == "admin":
+    # Admin and MD (Managing Director) can inspect every task across Hasper
+    if user.role in ("admin", "md"):
         return True
     assigned_emp = str(task.get("Assigned Employee ID", "")).strip()
     assigned_mgr = str(task.get("Assigned Manager ID", "")).strip()
     if user.role == "manager":
+        # Managers can access tasks they assigned or tasks of employees under Hasper they coordinate
         return assigned_mgr == user.employee_id or assigned_emp in team_ids
     return assigned_emp == user.employee_id

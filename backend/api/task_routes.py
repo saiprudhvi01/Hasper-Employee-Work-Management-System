@@ -19,7 +19,7 @@ from backend.api.schemas import (
     TaskCreateRequest,
     TaskProgressRequest,
 )
-from backend.auth.deps import CurrentUser, get_current_user, require_manager_or_admin
+from backend.auth.deps import CurrentUser, get_current_user, require_manager_or_admin, require_task_assigner
 from backend.storage.engine import DriveExcelStorage
 from backend.utils.datetime_utils import format_date_str, today_iso, utc_now_iso
 from backend.utils.ids import new_task_id, new_update_id
@@ -63,7 +63,7 @@ async def list_tasks(
             include_archived=include_archived or archived_only,
             status=status_filter or None,
             employee_id=scoped_employee_id,
-            manager_id=(manager_id or None) if current_user.role == "admin" else None,
+            manager_id=(manager_id or None) if current_user.role in ("admin", "md") else None,
             date_from=date_from or None,
             date_to=date_to or None,
             query=q or None,
@@ -119,7 +119,7 @@ async def get_task_detail(
 async def create_task(
     payload: TaskCreateRequest,
     request: Request,
-    current_user: CurrentUser = Depends(require_manager_or_admin),
+    current_user: CurrentUser = Depends(require_task_assigner),
 ):
     storage: DriveExcelStorage = request.app.state.storage
     ensure_storage_ready(storage)
@@ -135,12 +135,7 @@ async def create_task(
         raise HTTPException(status_code=400, detail="Cannot assign a task to an inactive employee.")
 
     if current_user.role == "manager":
-        team_ids = get_manager_team_ids(current_user.employee_id, employees)
-        if payload.assigned_employee_id not in team_ids and payload.assigned_employee_id != current_user.employee_id:
-            raise HTTPException(
-                status_code=403,
-                detail="Managers can only assign tasks to employees on their assigned team.",
-            )
+        # Managers can assign tasks to ANY active employee working under Hasper
         assigned_manager_id = current_user.employee_id
     else:
         assigned_manager_id = payload.assigned_manager_id.strip() or str(target_emp.get("Manager ID", "")).strip() or current_user.employee_id
@@ -205,9 +200,9 @@ async def update_task_admin_or_manager(
     task_id: str,
     payload: TaskAdminUpdateRequest,
     request: Request,
-    current_user: CurrentUser = Depends(require_manager_or_admin),
+    current_user: CurrentUser = Depends(require_task_assigner),
 ):
-    """Admin or owning Manager edits full task metadata. Employees are strictly forbidden."""
+    """Admin or owning Manager edits full task metadata. Employees & MD read-only here."""
     storage: DriveExcelStorage = request.app.state.storage
     ensure_storage_ready(storage)
     found = await storage.get_task_with_history(task_id)
@@ -240,8 +235,7 @@ async def update_task_admin_or_manager(
         if payload.due_date is not None:
             fields["Due Date"] = format_date_str(payload.due_date)
         if payload.assigned_employee_id is not None:
-            if current_user.role == "manager" and payload.assigned_employee_id not in team_ids:
-                raise HTTPException(status_code=403, detail="Managers can only reassign tasks within their team.")
+            # Managers may reassign tasks to any active employee under Hasper
             if not any(str(e.get("Employee ID", "")).strip() == payload.assigned_employee_id for e in employees):
                 raise HTTPException(status_code=404, detail="Target employee not found.")
             fields["Assigned Employee ID"] = payload.assigned_employee_id

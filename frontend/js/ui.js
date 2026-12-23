@@ -1,6 +1,72 @@
 /**
- * Shared UI helpers: escaping, badges, progress bars, modals, toasts, profile view.
+ * Shared UI helpers: theme switcher (Light/Dark), GPU 3D card tilt, SVG radial rings,
+ * escaping, badges, progress bars, modals, toasts, profile view.
  */
+
+const ThemeEngine = {
+  KEY: "hasper_ui_theme",
+  getInitial() {
+    const saved = sessionStorage.getItem(this.KEY);
+    if (saved === "light" || saved === "dark") return saved;
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  },
+  apply(theme) {
+    const t = theme === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+    sessionStorage.setItem(this.KEY, t);
+    document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
+      btn.innerHTML = t === "dark"
+        ? `☀️ <span class="tt-label">Light</span>`
+        : `🌙 <span class="tt-label">Dark</span>`;
+      btn.setAttribute("aria-label", t === "dark" ? "Switch to light mode" : "Switch to dark mode");
+    });
+  },
+  toggle() {
+    const cur = document.documentElement.getAttribute("data-theme") || "light";
+    this.apply(cur === "dark" ? "light" : "dark");
+  },
+  init() {
+    this.apply(this.getInitial());
+    document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
+      btn.onclick = () => this.toggle();
+    });
+  },
+};
+
+(function () {
+  const saved = sessionStorage.getItem(ThemeEngine.KEY);
+  const initial = saved === "dark" || saved === "light"
+    ? saved
+    : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.setAttribute("data-theme", initial);
+})();
+
+function init3DTilt(root = document) {
+  if (window.matchMedia && (window.matchMedia("(pointer: coarse)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+    return;
+  }
+  root.querySelectorAll(".kpi-card, .task-card").forEach((card) => {
+    if (card.dataset.tiltBound) return;
+    card.dataset.tiltBound = "1";
+    let rafId = null;
+    card.addEventListener("mousemove", (e) => {
+      const rect = card.getBoundingClientRect();
+      const px = (e.clientX - rect.left) / rect.width;
+      const py = (e.clientY - rect.top) / rect.height;
+      const rx = (0.5 - py) * 5.2;
+      const ry = (px - 0.5) * 6.0;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        card.style.transform = `perspective(950px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-4px) translateZ(8px)`;
+      });
+    });
+    card.addEventListener("mouseleave", () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      card.style.transform = "";
+    });
+  });
+}
+
 function esc(val) {
   if (val === null || val === undefined) return "";
   return String(val)
@@ -48,8 +114,9 @@ function priorityBadge(priority) {
 
 function roleBadge(role) {
   const r = String(role || "").toLowerCase();
-  const map = { admin: "badge-red", manager: "badge-indigo", employee: "badge-blue" };
-  return `<span class="badge ${map[r] || "badge-gray"}">${esc(r || "—")}</span>`;
+  const map = { admin: "badge-red", md: "badge-purple", manager: "badge-indigo", employee: "badge-blue" };
+  const label = r === "md" ? "MD" : r || "—";
+  return `<span class="badge ${map[r] || "badge-gray"}">${esc(label)}</span>`;
 }
 
 function progressBar(pct, isOverdue = false) {
@@ -59,6 +126,22 @@ function progressBar(pct, isOverdue = false) {
     <div class="progress-wrap">
       <div class="progress-track"><div class="progress-fill ${cls}" style="width:${v}%"></div></div>
       <span class="progress-pct">${v}%</span>
+    </div>`;
+}
+
+function progressRing(pct, size = 76, stroke = 7, accent = "#60a5fa", textColor = "") {
+  const v = Math.max(0, Math.min(100, Number(pct) || 0));
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const offset = c - (v / 100) * c;
+  return `
+    <div class="ring-wrap" style="width:${size}px;height:${size}px;">
+      <svg width="${size}" height="${size}">
+        <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="rgba(148,163,184,0.28)" stroke-width="${stroke}"/>
+        <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${accent}" stroke-width="${stroke}" stroke-linecap="round"
+          stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" style="transition:stroke-dashoffset 0.55s ease;"/>
+      </svg>
+      <span class="ring-label" style="font-size:${Math.round(size * 0.22)}px;${textColor ? `color:${textColor};` : ""}">${v}%</span>
     </div>`;
 }
 
@@ -109,7 +192,7 @@ function confirmDialog({ title, message, confirmText = "Confirm", danger = false
   return new Promise((resolve) => {
     const overlay = openModal({
       title,
-      bodyHtml: `<p style="margin:0;color:#475569;line-height:1.6;">${esc(message)}</p>`,
+      bodyHtml: `<p style="margin:0;color:var(--text-secondary);line-height:1.6;">${esc(message)}</p>`,
       footerHtml: `
         <button class="btn btn-secondary" id="cfm-cancel">Cancel</button>
         <button class="btn ${danger ? "btn-danger" : "btn-primary"}" id="cfm-ok">${esc(confirmText)}</button>
@@ -122,6 +205,7 @@ function confirmDialog({ title, message, confirmText = "Confirm", danger = false
 }
 
 function initSidebarToggle() {
+  ThemeEngine.init();
   const btn = document.getElementById("menu-toggle");
   const sidebar = document.getElementById("sidebar");
   const backdrop = document.getElementById("sidebar-backdrop");
@@ -130,6 +214,21 @@ function initSidebarToggle() {
   btn.onclick = () => { sidebar.classList.toggle("open"); backdrop.classList.toggle("open"); };
   backdrop.onclick = close;
   window.__closeMobileSidebar = close;
+}
+
+function bindMobileDock(navigateFn) {
+  document.querySelectorAll(".mobile-dock button[data-view]").forEach((btn) => {
+    btn.onclick = () => navigateFn(btn.dataset.view);
+  });
+}
+
+function syncActiveNav(navSelector, view) {
+  document.querySelectorAll(`${navSelector} .nav-item[data-view]`).forEach((b) => {
+    b.classList.toggle("active", b.dataset.view === view);
+  });
+  document.querySelectorAll(".mobile-dock button[data-view]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.view === view);
+  });
 }
 
 async function handleLogout(loginRelative = "../login.html") {
@@ -160,7 +259,7 @@ function requireRoleSession(allowedRoles, loginRelative = "../login.html") {
   const rl = document.getElementById("top-user-role");
   if (av) av.textContent = initial;
   if (nm) nm.textContent = user.full_name || user.username;
-  if (rl) rl.textContent = user.role;
+  if (rl) rl.textContent = user.role === "md" ? "Managing Director" : user.role;
   return user;
 }
 
@@ -219,3 +318,7 @@ async function renderProfileView(container) {
     }
   };
 }
+
+document.addEventListener("DOMContentLoaded", () => {
+  ThemeEngine.init();
+});

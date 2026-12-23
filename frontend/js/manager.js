@@ -21,9 +21,7 @@
   };
 
   function navigate(view) {
-    document.querySelectorAll("#manager-nav .nav-item[data-view]").forEach((b) => {
-      b.classList.toggle("active", b.dataset.view === view);
-    });
+    syncActiveNav("#manager-nav", view);
     titleEl.textContent = titles[view] || "Manager Portal";
     if (window.__closeMobileSidebar) window.__closeMobileSidebar();
     renderView(view).catch((err) => {
@@ -33,6 +31,7 @@
   document.querySelectorAll("#manager-nav .nav-item[data-view]").forEach((b) => {
     b.onclick = () => navigate(b.dataset.view);
   });
+  bindMobileDock(navigate);
 
   async function ensureTeam() {
     const res = await apiFetch("/api/manager/team");
@@ -92,6 +91,7 @@
           </div>
         </div>
       </div>`;
+    init3DTilt(container);
     container.querySelector("#mg-go-assign").onclick = () => navigate("assign");
     container.querySelectorAll("[data-open-task]").forEach((r) => {
       r.onclick = () => openManagerTaskModal(r.dataset.openTask, renderDashboard);
@@ -103,7 +103,7 @@
     const team = await ensureTeam();
     container.innerHTML = `
       <div class="card">
-        <div class="card-header"><h3 class="card-title">Assigned Team Members (${team.length})</h3></div>
+        <div class="card-header"><div><h3 class="card-title">All Hasper Employees (${team.length})</h3><div class="card-subtitle">You can assign tasks to any active employee working under Hasper.</div></div></div>
         <div class="card-body flush">
           ${team.length
             ? `<div class="table-wrap"><table><thead><tr><th>Employee</th><th>Department</th><th>Tasks</th><th>Avg Completion</th><th>Status</th></tr></thead><tbody>
@@ -126,14 +126,14 @@
     const today = new Date().toISOString().slice(0, 10);
     container.innerHTML = `
       <div class="card" style="max-width:760px;">
-        <div class="card-header"><h3 class="card-title">Assign Task to Team Member</h3></div>
+        <div class="card-header"><div><h3 class="card-title">Assign Task to Any Hasper Employee</h3><div class="card-subtitle">Cross-team assignment is enabled across all departments.</div></div></div>
         <div class="card-body">
           ${!activeTeam.length
-            ? `<div class="alert alert-warning">You have no active team members assigned yet. Ask an Administrator to assign employees to you.</div>`
+            ? `<div class="alert alert-warning">No active employees found yet. Ask an Administrator to add employees.</div>`
             : `<form id="mg-assign-form" class="form-grid">
                 <div class="field full"><label>Task Title *</label><input type="text" id="ma-title" required placeholder="e.g. Prepare Q2 Sales Deck"></div>
                 <div class="field full"><label>Description</label><textarea id="ma-desc" placeholder="Provide clear instructions and deliverables..."></textarea></div>
-                <div class="field"><label>Assign To *</label><select id="ma-emp" required>${activeTeam.map((m) => `<option value="${esc(m.employee_id)}">${esc(m.full_name)} (${esc(m.department)})</option>`).join("")}</select></div>
+                <div class="field"><label>Assign To *</label><select id="ma-emp" required>${activeTeam.map((m) => `<option value="${esc(m.employee_id)}">${esc(m.full_name)} — ${esc(m.department)}${m.is_direct_report ? " (My Team)" : ""}</option>`).join("")}</select></div>
                 <div class="field"><label>Priority *</label><select id="ma-prio"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></div>
                 <div class="field"><label>Start Date</label><input type="date" id="ma-start" value="${today}"></div>
                 <div class="field"><label>Due Date *</label><input type="date" id="ma-due" value="${today}" required></div>

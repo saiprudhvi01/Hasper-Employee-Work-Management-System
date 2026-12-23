@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="api-base-url" content="__API_BASE_URL__">
-  <title>Employee Work Management System</title>
+  <title>Hasper — Employee Work Management System</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -19,6 +19,7 @@
       const token = AuthSession.getToken();
       if (token && user && user.role) {
         if (user.role === "admin") { window.location.replace("admin/index.html"); return; }
+        if (user.role === "md") { window.location.replace("md/index.html"); return; }
         if (user.role === "manager") { window.location.replace("manager/index.html"); return; }
         window.location.replace("employee/index.html");
         return;
@@ -29,9 +30,7 @@
           window.location.replace("setup.html");
           return;
         }
-      } catch (e) {
-        // Proceed to login where errors are displayed clearly
-      }
+      } catch (e) { /* continue to login */ }
       window.location.replace("login.html");
     })();
   </script>

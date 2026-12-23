@@ -14,9 +14,9 @@
     <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-brand">
-        <div class="brand-mark">EW</div>
+        <div class="brand-mark">H</div>
         <div class="brand-text">
-          <div class="title" id="brand-org-name">Work Management</div>
+          <div class="title" id="brand-org-name">Hasper</div>
           <div class="role-tag">Manager Portal</div>
         </div>
       </div>
@@ -42,6 +42,7 @@
           <h1 class="page-heading" id="page-title">Manager Dashboard</h1>
         </div>
         <div class="topbar-right">
+          <button class="theme-toggle" data-theme-toggle>🌙 <span class="tt-label">Dark</span></button>
           <div class="user-menu">
             <div class="avatar" id="top-avatar">M</div>
             <div class="user-meta">
@@ -49,11 +50,19 @@
               <div class="sub" id="top-user-role">manager</div>
             </div>
           </div>
-          <button class="btn btn-secondary btn-sm" id="btn-logout-top">Log Out</button>
+          <button class="btn btn-secondary btn-sm btn-logout-desktop" id="btn-logout-top">Log Out</button>
         </div>
       </header>
       <main class="content-area" id="view-container"></main>
     </div>
+
+    <nav class="mobile-dock" aria-label="Quick navigation">
+      <button data-view="dashboard" class="active"><span class="ico">📊</span>Home</button>
+      <button data-view="team"><span class="ico">👥</span>People</button>
+      <button data-view="assign"><span class="ico">➕</span>Assign</button>
+      <button data-view="tasks"><span class="ico">✅</span>Tasks</button>
+      <button data-view="profile"><span class="ico">👤</span>Profile</button>
+    </nav>
   </div>
   <div id="toast-container"></div>
   <script src="../js/config.js"></script>

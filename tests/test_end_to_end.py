@@ -275,19 +275,20 @@ def test_full_workflow_rbac_rotation_recovery_and_exports(env):
     assert r_ok.status_code == 201, r_ok.text
     task_id = r_ok.json()["task"]["task_id"]
 
-    r_deny = client.post(
+    # Manager CAN assign tasks to ANY active employee working under Hasper (cross-team enabled!)
+    r_cross = client.post(
         "/api/tasks",
         headers=mgr_h,
         json={
-            "task_title": "Unauthorized Task",
+            "task_title": "Cross-Team Finance Review",
             "assigned_employee_id": e2_eid,
             "priority": "Low",
             "due_date": today_iso(),
         },
     )
-    assert r_deny.status_code == 403
+    assert r_cross.status_code == 201, r_cross.text
 
-    # Manager cannot access admin settings
+    # Manager still cannot access admin settings
     assert client.get("/api/admin/settings", headers=mgr_h).status_code == 403
 
     # 6. Employee Alice updates progress; Bob cannot view or modify Alice's task
@@ -330,11 +331,10 @@ def test_full_workflow_rbac_rotation_recovery_and_exports(env):
     active_list = client.get("/api/tasks", headers=admin_h).json()
     assert active_list["total"] == 0
 
-    # Historical search retrieves archived task cleanly via Master_Index.xlsx!
+    # Historical search retrieves both archived tasks cleanly via Master_Index.xlsx!
     arch_list = client.get("/api/tasks?archived_only=true", headers=admin_h).json()
-    assert arch_list["total"] == 1
-    assert arch_list["tasks"][0]["task_id"] == task_id
-    assert arch_list["tasks"][0]["workbook_status"] == "ARCHIVED"
+    assert arch_list["total"] == 2
+    assert any(t["task_id"] == task_id and t["workbook_status"] == "ARCHIVED" for t in arch_list["tasks"])
 
     # Alice can see her completed archived task in Employee History
     hist = client.get("/api/employee/history", headers=alice_h).json()
@@ -472,42 +472,63 @@ def test_seed_demo_accounts_batch_and_idempotency(env):
     admin_auth = _login(client, "admin", "AdminPassword1!")
     admin_h = _hdr(admin_auth["access_token"])
 
-    # Seed 5 managers + 5 employees + 10 tasks in ONE batched write
+    # Seed 5 managers + 5 employees + MD account + 10 tasks in ONE batched write
     res = client.post(
         "/api/admin/seed-demo",
         headers=admin_h,
-        json={"demo_password": "DemoPassword1!", "include_sample_tasks": True},
+        json={
+            "demo_password": "DemoPassword1!",
+            "include_sample_tasks": True,
+            "include_md": True,
+            "md_username": "md",
+            "md_password": "MdPassword1!",
+        },
     )
     assert res.status_code == 200, res.text
     body = res.json()
-    assert body["added_employees"] == 10
-    assert body["added_users"] == 10
+    assert body["added_employees"] == 11
+    assert body["added_users"] == 11
     assert body["added_tasks"] == 10
 
     # Idempotency: calling again adds 0 duplicates
     res2 = client.post(
         "/api/admin/seed-demo",
         headers=admin_h,
-        json={"demo_password": "DemoPassword1!", "include_sample_tasks": True},
+        json={"demo_password": "DemoPassword1!", "include_sample_tasks": True, "include_md": True},
     )
     assert res2.status_code == 200, res2.text
     assert res2.json()["added_employees"] == 0
     assert res2.json()["added_users"] == 0
     assert res2.json()["added_tasks"] == 0
 
-    # manager1 can log in and sees only employee1 + 2 team tasks
+    # manager1 can log in and sees ALL 10 other Hasper employees for cross-team assignment
     mgr_auth = _login(client, "manager1", "DemoPassword1!")
     mgr_h = _hdr(mgr_auth["access_token"])
     team = client.get("/api/manager/team", headers=mgr_h).json()
-    assert team["total"] == 1
-    assert team["team"][0]["username"] == "employee1"
+    assert team["total"] == 11  # all other active Hasper employees (excl. manager1)
+    assert any(m["username"] == "employee1" and m["is_direct_report"] for m in team["team"])
     mgr_tasks = client.get("/api/tasks", headers=mgr_h).json()
     assert mgr_tasks["total"] == 2
 
-    # employee1 can log in and cannot call admin seed endpoint
+    # MD can log in, see EVERY employee's live work pulse & drill-down, comment, but NOT mutate admin settings
+    md_auth = _login(client, "md", "MdPassword1!")
+    md_h = _hdr(md_auth["access_token"])
+    md_dash = client.get("/api/md/dashboard", headers=md_h)
+    assert md_dash.status_code == 200, md_dash.text
+    md_body = md_dash.json()
+    assert md_body["stats"]["total_employees"] == 10
+    assert md_body["stats"]["total_tasks"] == 10
+    assert len(md_body["employee_pulse"]) == 10
+    first_emp_id = md_body["employee_pulse"][0]["employee_id"]
+    md_emp = client.get(f"/api/md/employees/{first_emp_id}", headers=md_h)
+    assert md_emp.status_code == 200
+    assert client.get("/api/admin/settings", headers=md_h).status_code == 403
+
+    # employee1 can log in and cannot call admin seed or MD dashboard endpoints
     emp_auth = _login(client, "employee1", "DemoPassword1!")
     emp_h = _hdr(emp_auth["access_token"])
     assert client.post("/api/admin/seed-demo", headers=emp_h, json={"demo_password": "DemoPassword1!"}).status_code == 403
+    assert client.get("/api/md/dashboard", headers=emp_h).status_code == 403
     emp_tasks = client.get("/api/tasks", headers=emp_h).json()
     assert emp_tasks["total"] == 2
 

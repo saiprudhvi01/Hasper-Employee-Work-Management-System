@@ -61,7 +61,7 @@ async def get_current_user(
         full_name=str(payload.get("name", "")),
         token_version=int(payload.get("ver", 1)),
     )
-    if not user.user_id or user.role not in ("admin", "manager", "employee"):
+    if not user.user_id or user.role not in ("admin", "md", "manager", "employee"):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid user claims.")
 
     # Verify the account is still active and token not revoked by logout/password reset
@@ -106,4 +106,6 @@ def require_roles(*allowed_roles: str) -> Callable[..., Any]:
 
 
 require_admin = require_roles("admin")
-require_manager_or_admin = require_roles("admin", "manager")
+require_md_or_admin = require_roles("admin", "md")
+require_manager_or_admin = require_roles("admin", "md", "manager")
+require_task_assigner = require_roles("admin", "manager")

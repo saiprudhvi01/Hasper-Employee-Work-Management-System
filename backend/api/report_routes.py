@@ -33,7 +33,7 @@ async def report_summary(
         scoped_tasks = [t for t in tasks if can_access_task(current_user, t, team_ids)]
         scoped_emps = (
             employees
-            if current_user.role == "admin"
+            if current_user.role in ("admin", "md")
             else [e for e in employees if str(e.get("Employee ID", "")).strip() in team_ids]
         )
 
@@ -84,7 +84,7 @@ async def export_report_xlsx(
                 raise HTTPException(status_code=403, detail="Employees cannot export the employee directory.")
             scoped_emps = (
                 employees
-                if current_user.role == "admin"
+                if current_user.role in ("admin", "md")
                 else [e for e in employees if str(e.get("Employee ID", "")).strip() in team_ids]
             )
             data = build_employees_report(scoped_emps, users)

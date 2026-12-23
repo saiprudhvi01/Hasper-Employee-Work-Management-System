@@ -625,8 +625,11 @@ async def update_settings_route(
 
 
 class SeedDemoRequest(BaseModel):
-    demo_password: str = Field(..., min_length=8, max_length=128)
+    demo_password: str = Field(..., min_length=6, max_length=128)
     include_sample_tasks: bool = True
+    include_md: bool = True
+    md_username: str = Field(default="md", min_length=2, max_length=40)
+    md_password: str = Field(default="", max_length=128)
 
 
 @router.post("/seed-demo")
@@ -635,13 +638,16 @@ async def seed_demo_accounts(
     request: Request,
     current_user: CurrentUser = Depends(require_admin),
 ):
-    """Idempotently add 5 demo Manager accounts + 5 demo Employee accounts (+ optional 10 sample tasks) in ONE batched Drive write."""
+    """Idempotently add 5 demo Managers + 5 demo Employees (+ optional MD account & 10 sample tasks) in ONE batched Drive write."""
     storage: DriveExcelStorage = request.app.state.storage
     ensure_storage_ready(storage)
     cfg = await storage.get_config(use_cache=True)
     min_len = int(float(cfg.get("password_min_length", 8)))
     try:
         validate_password(payload.demo_password, min_length=min_len)
+        if payload.include_md and payload.md_password:
+            # Allow explicit Admin-chosen MD password (minimum 6 chars so choices like Md@123 work if desired)
+            validate_password(payload.md_password, min_length=6)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -667,6 +673,38 @@ async def seed_demo_accounts(
     emp_rows = []
     usr_rows = []
     accounts_summary = []
+
+    if payload.include_md:
+        md_uname = payload.md_username.strip().lower() or "md"
+        md_pw_hash = hash_password(payload.md_password) if payload.md_password else pw_hash
+        emp_rows.append(
+            {
+                "Employee ID": "EMP-MD0001",
+                "Full Name": "Managing Director",
+                "Email": "md@hasper.local",
+                "Phone": "",
+                "Department": "Executive",
+                "Designation": "Managing Director",
+                "Manager ID": "",
+                "Joining Date": today_iso(),
+                "Account Status": "Active",
+                "Created Date": now,
+            }
+        )
+        usr_rows.append(
+            {
+                "User ID": "USR-MD0001",
+                "Employee ID": "EMP-MD0001",
+                "Username": md_uname,
+                "Password Hash": md_pw_hash,
+                "Role": "md",
+                "Account Status": "Active",
+                "Created Date": now,
+                "Last Login": "",
+                "Token Version": 1,
+            }
+        )
+        accounts_summary.append({"username": md_uname, "role": "md", "name": "Managing Director", "department": "Executive", "manager": "—"})
 
     for eid, uid, uname, name, email, phone, dept, desig in demo_managers:
         emp_rows.append(
