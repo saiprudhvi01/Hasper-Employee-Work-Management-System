@@ -72,7 +72,16 @@ async function apiFetch(path, options = {}) {
   const data = isJson ? await res.json().catch(() => ({})) : await res.text().catch(() => "");
 
   if (!res.ok) {
-    const msg = (data && data.detail) || (typeof data === "string" && data) || `Request failed (HTTP ${res.status})`;
+    let msg = "";
+    if (isJson && data && data.detail) {
+      msg = data.detail;
+    } else if (typeof data === "string" && data && !data.trim().startsWith("<!DOCTYPE") && !data.trim().startsWith("<html")) {
+      msg = data.slice(0, 300);
+    } else if (res.status === 502 || res.status === 503 || res.status === 504) {
+      msg = `Server is restarting or temporarily busy (HTTP ${res.status}). Please wait a few seconds and try again.`;
+    } else {
+      msg = `Request failed (HTTP ${res.status})`;
+    }
     const err = new Error(msg);
     err.status = res.status;
     throw err;

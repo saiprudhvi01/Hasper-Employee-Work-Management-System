@@ -70,18 +70,26 @@ async def admin_dashboard(request: Request):
             d = str(e.get("Department", "General")).strip() or "General"
             dept_counts[d] = dept_counts.get(d, 0) + 1
 
-        # Quick storage summary (non-blocking if quota fetch fails briefly)
+        # Lightweight cached storage summary (keeps dashboard fast & avoids extra uncached Drive downloads)
         storage_warnings = []
         quota_summary = None
+        journal_attention = 0
+        active_size_mb = 0.0
         try:
-            st = await storage.get_storage_status()
-            storage_warnings = st["warnings"]
-            quota_summary = st["quota"]
-            journal_attention = st["journal_summary"]["pending_or_attention"]
-            active_size_mb = st["active_size_mb"]
+            quota_summary = await storage.get_storage_quota(refresh=False)
+            master = await storage.read_master_index(use_cache=True)
+            active_wb = next(
+                (w for w in master.get("Workbooks", []) if str(w.get("Status", "")).upper() == "ACTIVE"),
+                None,
+            )
+            if active_wb:
+                active_size_mb = round(int(active_wb.get("FileSizeBytes") or 0) / (1024 * 1024), 3)
+            rec = storage.last_recovery_report or {}
+            journal_attention = int(rec.get("needs_admin_attention") or 0)
+            if journal_attention:
+                storage_warnings.append(f"{journal_attention} operation journal record(s) require inspection or recovery.")
         except Exception:
-            journal_attention = 0
-            active_size_mb = 0.0
+            pass
 
         return {
             "stats": {

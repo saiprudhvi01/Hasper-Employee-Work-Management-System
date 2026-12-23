@@ -11,6 +11,8 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Protocol, TypeVar
 
+import google_auth_httplib2
+import httplib2
 from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request as GoogleAuthRequest
 from google.oauth2.credentials import Credentials
@@ -22,6 +24,7 @@ from backend.config import get_settings
 
 FOLDER_MIME = "application/vnd.google-apps.folder"
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+_HTTP_TIMEOUT_SECONDS = 30
 
 T = TypeVar("T")
 
@@ -73,7 +76,7 @@ class GoogleDriveClient:
         self._scopes = settings.google_scopes
         self._max_retries = max(1, settings.drive_api_max_retries)
         self._refresh_token = (refresh_token or settings.google_refresh_token).strip()
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._creds: Optional[Credentials] = None
         self._service: Any = None
 
@@ -88,46 +91,51 @@ class GoogleDriveClient:
         return bool(self._refresh_token)
 
     def _get_service(self) -> Any:
-        with self._lock:
-            if not self._refresh_token:
-                raise DriveAuthError(
-                    "Google Drive refresh token is not configured. Please authorize your Google account."
-                )
-            if not self._client_id or not self._client_secret:
-                raise DriveAuthError(
-                    "Google OAuth client ID/secret are not configured in environment variables."
-                )
-            if self._creds is None:
-                self._creds = Credentials(
-                    token=None,
-                    refresh_token=self._refresh_token,
-                    token_uri="https://oauth2.googleapis.com/token",
-                    client_id=self._client_id,
-                    client_secret=self._client_secret,
-                    scopes=self._scopes,
-                )
-            try:
-                if not self._creds.valid:
-                    self._creds.refresh(GoogleAuthRequest())
-            except RefreshError as exc:
-                raise DriveAuthError(
-                    "Google Drive authorization expired or was revoked. "
-                    "If your OAuth consent screen is in Testing mode, refresh tokens expire after 7 days. "
-                    "Please reconnect your Google account."
-                ) from exc
-            except Exception as exc:
-                raise DriveAPIError(f"Failed to refresh Google OAuth token: {exc}") from exc
+        # Caller holds self._lock (RLock). googleapiclient/httplib2 is NOT thread-safe,
+        # so serializing access avoids SSL corruption/segfaults and keeps RAM low on Render Free.
+        if not self._refresh_token:
+            raise DriveAuthError(
+                "Google Drive refresh token is not configured. Please authorize your Google account."
+            )
+        if not self._client_id or not self._client_secret:
+            raise DriveAuthError(
+                "Google OAuth client ID/secret are not configured in environment variables."
+            )
+        if self._creds is None:
+            self._creds = Credentials(
+                token=None,
+                refresh_token=self._refresh_token,
+                token_uri="https://oauth2.googleapis.com/token",
+                client_id=self._client_id,
+                client_secret=self._client_secret,
+                scopes=self._scopes,
+            )
+        try:
+            if not self._creds.valid:
+                self._creds.refresh(GoogleAuthRequest())
+        except RefreshError as exc:
+            raise DriveAuthError(
+                "Google Drive authorization expired or was revoked. "
+                "If your OAuth consent screen is in Testing mode, refresh tokens expire after 7 days. "
+                "Please reconnect your Google account."
+            ) from exc
+        except Exception as exc:
+            raise DriveAPIError(f"Failed to refresh Google OAuth token: {exc}") from exc
 
-            if self._service is None:
-                self._service = build("drive", "v3", credentials=self._creds, cache_discovery=False)
-            return self._service
+        if self._service is None:
+            authed_http = google_auth_httplib2.AuthorizedHttp(
+                self._creds, http=httplib2.Http(timeout=_HTTP_TIMEOUT_SECONDS)
+            )
+            self._service = build("drive", "v3", http=authed_http, cache_discovery=False)
+        return self._service
 
     def _execute(self, fn: Callable[[Any], T]) -> T:
         last_exc: Optional[Exception] = None
         for attempt in range(self._max_retries):
             try:
-                service = self._get_service()
-                return fn(service)
+                with self._lock:
+                    service = self._get_service()
+                    return fn(service)
             except (DriveAuthError, DriveQuotaError):
                 raise
             except RefreshError as exc:
@@ -157,7 +165,10 @@ class GoogleDriveClient:
                     last_exc = exc
                     continue
                 raise DriveAPIError(f"Google Drive API error (HTTP {status}): {exc}") from exc
-            except (OSError, TimeoutError, ConnectionError) as exc:
+            except (OSError, TimeoutError, ConnectionError, httplib2.HttpLib2Error) as exc:
+                # Recreate HTTP connection cleanly on broken socket/SSL errors
+                with self._lock:
+                    self._service = None
                 if attempt < self._max_retries - 1:
                     delay = (2 ** attempt) * 0.6 + random.uniform(0.05, 0.35)
                     time.sleep(delay)
