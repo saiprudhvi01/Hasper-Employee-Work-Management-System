@@ -1,10 +1,11 @@
-# Render Blueprint — Employee Work Management System (Free Tier)
-# IMPORTANT: Run backend with EXACTLY ONE worker (--workers 1) and ONE instance
-# so the Excel single-writer queue prevents concurrent Drive overwrites.
+# Render Blueprint — Single Web Service (Frontend + Backend Together, Free Tier)
+# FastAPI serves BOTH the /api/* endpoints and the frontend/ HTML/CSS/JS UI from one URL.
+# IMPORTANT: Keep --workers 1 and ONE instance so the Excel single-writer queue
+# prevents concurrent Google Drive overwrites.
 
 services:
   - type: web
-    name: employee-work-mgmt-api
+    name: employee-work-mgmt
     runtime: python
     plan: free
     region: oregon
@@ -19,8 +20,6 @@ services:
         value: Employee Work Management System
       - key: PYTHON_VERSION
         value: 3.11.9
-      - key: FRONTEND_ORIGINS
-        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_ALGORITHM
@@ -38,15 +37,4 @@ services:
       - key: GOOGLE_REFRESH_TOKEN
         sync: false
       - key: DRIVE_ROOT_FOLDER_ID
-        sync: false
-
-  - type: web
-    name: employee-work-mgmt-web
-    runtime: static
-    plan: free
-    rootDir: frontend
-    buildCommand: node build-config.js
-    staticPublishPath: .
-    envVars:
-      - key: API_BASE_URL
         sync: false

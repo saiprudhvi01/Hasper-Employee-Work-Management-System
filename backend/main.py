@@ -109,9 +109,10 @@ def create_app(storage_override: DriveExcelStorage | None = None) -> FastAPI:
     app.include_router(portal_routes.router)
     app.include_router(report_routes.router)
 
-    # Optionally serve frontend static files in local development when present
+    # Serve frontend static files from the same FastAPI service (single-service deployment)
+    # Mounted AFTER all /api routers so API endpoints always take priority.
     frontend_dir = Path(__file__).resolve().parent.parent / "frontend"
-    if frontend_dir.exists() and not settings.is_production:
+    if frontend_dir.exists():
         app.mount("/", StaticFiles(directory=str(frontend_dir), html=True), name="frontend")
 
     return app

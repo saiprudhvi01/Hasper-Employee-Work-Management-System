@@ -132,38 +132,33 @@ Every step requiring **your action** is marked with **[YOUR ACTION]**.
    ```
    (Verify `.env`, `*.xlsx`, and any credentials are ignored by `.gitignore`.)
 
-### Part 3: Deploy Backend & Frontend on Render (Free Tier)
+### Part 3: Deploy Frontend + Backend Together as ONE Render Web Service (Free Tier)
+
+This project is pre-configured so **one FastAPI Web Service** serves **both** the API (`/api/*`) and the frontend web app (`/`, `/login.html`, `/setup.html`, `/admin/`, `/manager/`, `/employee/`) from a **single URL** — no separate Static Site, no `API_BASE_URL`, and no CORS setup needed!
 
 1. **[YOUR ACTION]** Sign in at [Render](https://render.com/) and connect your GitHub repository.
-2. **Backend (Web Service — Free):**
-   - Click **New → Web Service** and select your repo.
+2. Click **New → Web Service** and select your repo:
    - Runtime: **Python 3**
+   - Root Directory: *(leave blank; or `employee-work-management` if your repo has an outer folder)*
    - Build Command: `pip install -r requirements.txt`
    - Start Command: `uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 1`
    - Plan: **Free**
    - Health Check Path: `/api/health`
-   - Add Environment Variables (do NOT commit secrets to Git):
-     - `APP_ENV` = `production`
-     - `JWT_SECRET` = *(generate with `python -c "import secrets; print(secrets.token_urlsafe(48))"`)*
-     - `SETUP_TOKEN` = *(generate with `python -c "import secrets; print(secrets.token_urlsafe(32))"`)*
-     - `GOOGLE_CLIENT_ID` = *(from Google Cloud Console)*
-     - `GOOGLE_CLIENT_SECRET` = *(from Google Cloud Console)*
-     - `GOOGLE_REDIRECT_URI` = `https://YOUR-BACKEND-NAME.onrender.com/api/setup/oauth/callback`
-     - `FRONTEND_ORIGINS` = `https://YOUR-FRONTEND-NAME.onrender.com` *(update after creating frontend)*
-     - `GOOGLE_REFRESH_TOKEN` = *(fill in during Part 4 below)*
-3. **Frontend (Static Site — Free):**
-   - Click **New → Static Site** and select your repo.
-   - Root Directory: `frontend`
-   - Build Command: `node build-config.js`
-   - Publish Directory: `.`
-   - Environment Variable:
-     - `API_BASE_URL` = `https://YOUR-BACKEND-NAME.onrender.com` (NO trailing slash!)
-4. **[YOUR ACTION]** Go back to **Render Backend → Environment** and set `FRONTEND_ORIGINS` to the exact URL of your deployed Static Site (e.g., `https://employee-work-mgmt-web.onrender.com`, no trailing slash).
-5. **[YOUR ACTION]** Go back to **Google Cloud Console → Credentials → your OAuth Client ID** and add the exact Redirect URI:
+3. Add Environment Variables (do NOT commit secrets to Git):
+   - `APP_ENV` = `production`
+   - `JWT_SECRET` = *(generate with `python -c "import secrets; print(secrets.token_urlsafe(48))"`)*
+   - `SETUP_TOKEN` = *(generate with `python -c "import secrets; print(secrets.token_urlsafe(32))"`)*
+   - `GOOGLE_CLIENT_ID` = *(from Google Cloud Console)*
+   - `GOOGLE_CLIENT_SECRET` = *(from Google Cloud Console)*
+   - `GOOGLE_REDIRECT_URI` = `https://YOUR-SERVICE-NAME.onrender.com/api/setup/oauth/callback`
+   - `GOOGLE_REFRESH_TOKEN` = *(fill in during Part 4 below)*
+4. **[YOUR ACTION]** Go back to **Google Cloud Console → Credentials → your OAuth Client ID** and add the exact Redirect URI:
    ```text
-   https://YOUR-BACKEND-NAME.onrender.com/api/setup/oauth/callback
+   https://YOUR-SERVICE-NAME.onrender.com/api/setup/oauth/callback
    ```
    Save changes.
+
+*(Optional: If you ever want to host the frontend separately on a Render Static Site, set `API_BASE_URL` on the Static Site with build command `node build-config.js`, and set `FRONTEND_ORIGINS` on the backend.)*
 
 ### Part 4: Connect Google Drive & Create First Admin Account
 

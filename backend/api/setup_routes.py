@@ -158,8 +158,15 @@ async def oauth_callback(request: Request, code: str = "", state: str = "", erro
         logger.warning("Post-OAuth discovery warning: %s", exc)
 
     escaped_token = html.escape(refresh_token)
-    frontend_origins = get_settings().frontend_origins
-    back_url = html.escape((frontend_origins[0] if frontend_origins else "") + "/setup.html")
+    # Use same-origin /setup.html for single-service deployment; fall back to explicit FRONTEND_ORIGINS only if configured for production split hosting
+    explicit_origins = [
+        o for o in get_settings().frontend_origins
+        if o and "localhost" not in o and "127.0.0.1" not in o and "your-frontend" not in o
+    ]
+    if explicit_origins:
+        back_url = html.escape(explicit_origins[0].rstrip("/") + "/setup.html")
+    else:
+        back_url = "/setup.html"
 
     return HTMLResponse(
         content=f"""<!DOCTYPE html>

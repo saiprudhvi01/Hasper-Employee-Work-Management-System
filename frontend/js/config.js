@@ -1,8 +1,10 @@
 /**
  * Runtime API configuration.
- * - In production on Render Static Site, set the API_BASE_URL environment variable
- *   and the build script writes frontend/js/runtime-config.js automatically.
- * - Never hardcode localhost into production deployments.
+ * - Single-service deployment (default): automatically uses the same origin
+ *   (window.location.origin), so frontend and backend run together from ONE command
+ *   with NO separate API_BASE_URL env var or CORS configuration needed.
+ * - Optional split deployment: set window.APP_CONFIG.API_BASE_URL (via build-config.js)
+ *   or the meta[name="api-base-url"] tag to point to a separate backend URL.
  */
 (function () {
   var configured = (window.APP_CONFIG && window.APP_CONFIG.API_BASE_URL) || "";
@@ -11,9 +13,10 @@
     configured = meta.content.trim();
   }
   if (!configured) {
-    var host = window.location.hostname;
-    if (host === "localhost" || host === "127.0.0.1") {
+    if (window.location.protocol === "file:") {
       configured = "http://localhost:8000";
+    } else {
+      configured = window.location.origin;
     }
   }
   window.API_BASE_URL = (configured || "").replace(/\/+$/, "");
