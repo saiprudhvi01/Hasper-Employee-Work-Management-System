@@ -1,0 +1,52 @@
+# Render Blueprint — Employee Work Management System (Free Tier)
+# IMPORTANT: Run backend with EXACTLY ONE worker (--workers 1) and ONE instance
+# so the Excel single-writer queue prevents concurrent Drive overwrites.
+
+services:
+  - type: web
+    name: employee-work-mgmt-api
+    runtime: python
+    plan: free
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_NAME
+        value: Employee Work Management System
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: JWT_EXPIRE_MINUTES
+        value: "480"
+      - key: SETUP_TOKEN
+        generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false
+      - key: DRIVE_ROOT_FOLDER_ID
+        sync: false
+
+  - type: web
+    name: employee-work-mgmt-web
+    runtime: static
+    plan: free
+    rootDir: frontend
+    buildCommand: node build-config.js
+    staticPublishPath: .
+    envVars:
+      - key: API_BASE_URL
+        sync: false

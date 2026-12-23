@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="api-base-url" content="__API_BASE_URL__">
+  <title>Manager Portal — Employee Work Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">EW</div>
+        <div class="brand-text">
+          <div class="title" id="brand-org-name">Work Management</div>
+          <div class="role-tag">Manager Portal</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav" id="manager-nav">
+        <div class="nav-section-label">Team Workspace</div>
+        <button class="nav-item active" data-view="dashboard">📊 Dashboard</button>
+        <button class="nav-item" data-view="team">👥 My Team</button>
+        <button class="nav-item" data-view="assign">➕ Assign Task</button>
+        <button class="nav-item" data-view="tasks">✅ Team Tasks</button>
+        <button class="nav-item" data-view="progress">📈 Employee Progress</button>
+        <button class="nav-item" data-view="reports">📑 Team Reports</button>
+        <div class="nav-section-label">Account</div>
+        <button class="nav-item" data-view="profile">👤 My Profile</button>
+        <button class="nav-item" id="btn-logout-side">🚪 Log Out</button>
+      </nav>
+      <div class="sidebar-footer">Team-scoped access enforced</div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Menu">☰</button>
+          <h1 class="page-heading" id="page-title">Manager Dashboard</h1>
+        </div>
+        <div class="topbar-right">
+          <div class="user-menu">
+            <div class="avatar" id="top-avatar">M</div>
+            <div class="user-meta">
+              <div class="name" id="top-user-name">Manager</div>
+              <div class="sub" id="top-user-role">manager</div>
+            </div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-logout-top">Log Out</button>
+        </div>
+      </header>
+      <main class="content-area" id="view-container"></main>
+    </div>
+  </div>
+  <div id="toast-container"></div>
+  <script src="../js/runtime-config.js" onerror=""></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/manager.js"></script>
+</body>
+</html>

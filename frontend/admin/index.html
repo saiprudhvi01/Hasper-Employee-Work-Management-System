@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="api-base-url" content="__API_BASE_URL__">
+  <title>Admin Console — Employee Work Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">EW</div>
+        <div class="brand-text">
+          <div class="title" id="brand-org-name">Work Management</div>
+          <div class="role-tag">Administrator</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav" id="admin-nav">
+        <div class="nav-section-label">Overview</div>
+        <button class="nav-item active" data-view="dashboard">📊 Dashboard</button>
+        <div class="nav-section-label">People &amp; Access</div>
+        <button class="nav-item" data-view="employees">👥 Employees</button>
+        <button class="nav-item" data-view="managers">🧭 Managers</button>
+        <button class="nav-item" data-view="users">🔑 User Accounts</button>
+        <div class="nav-section-label">Work &amp; Reports</div>
+        <button class="nav-item" data-view="tasks">✅ All Tasks</button>
+        <button class="nav-item" data-view="reports">📈 Reports &amp; Export</button>
+        <button class="nav-item" data-view="activity">🕒 Activity Logs</button>
+        <div class="nav-section-label">Google Drive Storage</div>
+        <button class="nav-item" data-view="storage">☁️ Storage Status</button>
+        <button class="nav-item" data-view="workbooks">🗂️ Workbooks &amp; Recovery</button>
+        <button class="nav-item" data-view="archives">📦 Archived Records</button>
+        <button class="nav-item" data-view="settings">⚙️ System Settings</button>
+        <div class="nav-section-label">Account</div>
+        <button class="nav-item" data-view="profile">👤 My Profile</button>
+        <button class="nav-item" id="btn-logout-side">🚪 Log Out</button>
+      </nav>
+      <div class="sidebar-footer">Storage: Google Drive Excel Only</div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Menu">☰</button>
+          <h1 class="page-heading" id="page-title">Admin Dashboard</h1>
+        </div>
+        <div class="topbar-right">
+          <div class="user-menu">
+            <div class="avatar" id="top-avatar">A</div>
+            <div class="user-meta">
+              <div class="name" id="top-user-name">Admin</div>
+              <div class="sub" id="top-user-role">admin</div>
+            </div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-logout-top">Log Out</button>
+        </div>
+      </header>
+      <main class="content-area" id="view-container"></main>
+    </div>
+  </div>
+  <div id="toast-container"></div>
+  <script src="../js/runtime-config.js" onerror=""></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/admin.js"></script>
+</body>
+</html>

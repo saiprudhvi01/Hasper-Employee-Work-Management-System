@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="api-base-url" content="__API_BASE_URL__">
+  <title>First-Time Setup — Employee Work Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="setup-shell">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:22px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="brand-mark">EW</div>
+        <div>
+          <h1 style="margin:0;font-size:21px;">First-Time Setup Wizard</h1>
+          <div style="font-size:13px;color:#64748b;">Connect your personal Google Drive and initialize Excel storage.</div>
+        </div>
+      </div>
+      <a href="login.html" class="btn btn-secondary">Go to Login</a>
+    </div>
+
+    <div id="setup-banner"></div>
+    <div id="setup-steps"></div>
+  </div>
+  <div id="toast-container"></div>
+  <script src="js/runtime-config.js" onerror=""></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/setup.js"></script>
+</body>
+</html>

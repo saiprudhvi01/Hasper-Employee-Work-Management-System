@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="api-base-url" content="__API_BASE_URL__">
+  <title>My Workspace — Employee Work Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">EW</div>
+        <div class="brand-text">
+          <div class="title">My Workspace</div>
+          <div class="role-tag">Employee</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav" id="emp-nav">
+        <button class="nav-item active" data-view="dashboard">🏠 Dashboard</button>
+        <button class="nav-item" data-view="tasks">✅ My Tasks</button>
+        <button class="nav-item" data-view="history">🕒 Task History</button>
+        <button class="nav-item" data-view="profile">👤 My Profile</button>
+        <button class="nav-item" id="btn-logout-side">🚪 Log Out</button>
+      </nav>
+      <div class="sidebar-footer">Simple &amp; secure task tracking</div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle" aria-label="Toggle Menu">☰</button>
+          <h1 class="page-heading" id="page-title">My Dashboard</h1>
+        </div>
+        <div class="topbar-right">
+          <div class="user-menu">
+            <div class="avatar" id="top-avatar">E</div>
+            <div class="user-meta">
+              <div class="name" id="top-user-name">Employee</div>
+              <div class="sub" id="top-user-role">employee</div>
+            </div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-logout-top">Log Out</button>
+        </div>
+      </header>
+      <main class="content-area" id="view-container"></main>
+    </div>
+  </div>
+  <div id="toast-container"></div>
+  <script src="../js/runtime-config.js" onerror=""></script>
+  <script src="../js/config.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/ui.js"></script>
+  <script src="../js/employee.js"></script>
+</body>
+</html>

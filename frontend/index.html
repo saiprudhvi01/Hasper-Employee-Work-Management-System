@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="api-base-url" content="__API_BASE_URL__">
+  <title>Employee Work Management System</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="loading-state"><div class="spinner"></div><span>Checking application status...</span></div>
+  </div>
+  <script src="js/runtime-config.js" onerror=""></script>
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script>
+    (async function () {
+      const user = AuthSession.getUser();
+      const token = AuthSession.getToken();
+      if (token && user && user.role) {
+        if (user.role === "admin") { window.location.replace("admin/index.html"); return; }
+        if (user.role === "manager") { window.location.replace("manager/index.html"); return; }
+        window.location.replace("employee/index.html");
+        return;
+      }
+      try {
+        const status = await apiFetch("/api/setup/status", { skipAuthRedirect: true });
+        if (!status.setup_complete) {
+          window.location.replace("setup.html");
+          return;
+        }
+      } catch (e) {
+        // Proceed to login where errors are displayed clearly
+      }
+      window.location.replace("login.html");
+    })();
+  </script>
+</body>
+</html>
